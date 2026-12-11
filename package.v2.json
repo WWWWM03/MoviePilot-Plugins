@@ -687,6 +687,7 @@
     "level": 1,
     "v2": true,
     "history": {
+      "v2.2": "更新海报",
       "v2.0": "适配MoviePilot V2版本；新增 /gen_thumb API，支持传入strm路径生成缩略图。",
       "v1.2": "初始版本"
     }
