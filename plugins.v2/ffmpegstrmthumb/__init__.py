@@ -24,11 +24,11 @@ class FFmpegStrmThumb(_PluginBase):
     # 插件名称
     plugin_name = "FFmpegStrm缩略图"
     # 插件描述
-    plugin_desc = "TheMovieDb没有背景图片时使用FFmpeg截取strm视频文件缩略图。"
+    plugin_desc = "TheMovieDb没有背景图片时使用FFmpeg截取strm视频帧，生成2:3比例海报。"
     # 插件图标
     plugin_icon = "https://raw.githubusercontent.com/imaliang/MoviePilot-Plugins/main/icons/ffmpegstrm.png"
     # 插件版本
-    plugin_version = "2.0"
+    plugin_version = "2.2"
     # 插件作者
     plugin_author = "imaliang"
     # 作者主页
@@ -82,23 +82,23 @@ class FFmpegStrmThumb(_PluginBase):
         if self._enabled or self._onlyonce:
             self._scheduler = BackgroundScheduler(timezone=settings.TZ)
             if self._cron:
-                logger.info(f"FFmpegStrm缩略图服务启动，周期：{self._cron}")
+                logger.info(f"FFmpegStrm海报服务启动，周期：{self._cron}")
                 try:
                     self._scheduler.add_job(func=self.__libraryscan,
                                             trigger=CronTrigger.from_crontab(self._cron),
-                                            name="FFmpegStrm缩略图",
+                                            name="FFmpegStrm海报",
                                             args=[False])
                 except Exception as e:
-                    logger.error(f"FFmpegStrm缩略图服务启动失败，原因：{str(e)}")
+                    logger.error(f"FFmpegStrm海报服务启动失败，原因：{str(e)}")
                     self.systemmessage.put(
-                        f"FFmpegStrm缩略图服务启动失败，原因：{str(e)}", title="FFmpegStrm缩略图")
+                        f"FFmpegStrm海报服务启动失败，原因：{str(e)}", title="FFmpegStrm海报")
             if self._onlyonce:
-                logger.info(f"FFmpegStrm缩略图服务，立即运行一次")
+                logger.info(f"FFmpegStrm海报服务，立即运行一次")
                 is_overlay = self._overlay
                 self._scheduler.add_job(func=self.__libraryscan, trigger='date',
                                         run_date=datetime.now(tz=pytz.timezone(
                                             settings.TZ)) + timedelta(seconds=3),
-                                        name="FFmpegStrm缩略图",
+                                        name="FFmpegStrm海报",
                                         args=[is_overlay])
                 # 关闭一次性开关
                 self._onlyonce = False
@@ -128,8 +128,8 @@ class FFmpegStrmThumb(_PluginBase):
             "path": "/gen_thumb",
             "endpoint": self.api_gen_thumb,
             "methods": ["GET", "POST"],
-            "summary": "生成strm视频缩略图",
-            "description": "传入strm文件路径���调用FFmpeg截取视频缩略图。",
+            "summary": "生成strm视频海报",
+            "description": "传入strm文件路径，调用FFmpeg截取视频帧生成2:3海报。",
         }]
 
     def get_form(self) -> Tuple[List[dict], Dict[str, Any]]:
@@ -229,7 +229,7 @@ class FFmpegStrmThumb(_PluginBase):
                                 'component': 'VAlert',
                                 'props': {
                                     'type': 'info', 'variant': 'tonal',
-                                    'text': '默认情况下，只会生成缺失的缩略图。如果打开覆盖生成，会对所有文件重新生成缩略图。请谨慎打开。覆盖生成只对立即运行一次生效。'
+                                    'text': '默认情况下，只会生成缺失的海报。如果打开覆盖生成，会对所有文件重新生成海报。请谨慎打开。覆盖生成只对立即运行一次生效。'
                                 }
                             }]
                         }]
@@ -243,7 +243,7 @@ class FFmpegStrmThumb(_PluginBase):
                                 'component': 'VAlert',
                                 'props': {
                                     'type': 'info', 'variant': 'tonal',
-                                    'text': '生成策略 100=60 表示每生成100个缩略图就暂停60s，以防被风控。'
+                                    'text': '生成策略 100=60 表示每生成100个海报就暂停60s，以防被风控。'
                                 }
                             }]
                         }]
@@ -257,7 +257,7 @@ class FFmpegStrmThumb(_PluginBase):
                                 'component': 'VAlert',
                                 'props': {
                                     'type': 'success', 'variant': 'tonal',
-                                    'text': '提供API：/api/v1/plugin/FFmpegStrmThumb/gen_thumb?strm_path=xxx&apikey=xxx，可对单个strm文件生成缩略图。'
+                                    'text': '提供API：/api/v1/plugin/FFmpegStrmThumb/gen_thumb?strm_path=xxx&apikey=xxx，可对单个strm文件生成海报。'
                                 }
                             }]
                         }]
@@ -281,11 +281,11 @@ class FFmpegStrmThumb(_PluginBase):
     def api_gen_thumb(self, strm_path: str, apikey: str, timeline: str = None,
                       overlay: bool = False) -> Dict[str, Any]:
         """
-        API：根据传入的strm文件路径生成缩略图
+        API：根据传入的strm文件路径生成海报
         :param strm_path: strm文件绝对路径
         :param apikey: 系统API_TOKEN
         :param timeline: 截取时间点，默认使用插件配置
-        :param overlay: 是否覆盖已存在的缩略图
+        :param overlay: 是否覆盖已存在的海报
         """
         if apikey != settings.API_TOKEN:
             raise HTTPException(status_code=403, detail="apikey错误")
@@ -296,11 +296,11 @@ class FFmpegStrmThumb(_PluginBase):
             return {"code": 1, "message": f"文件不存在：{strm_path}"}
         if file_path.suffix.lower() != ".strm":
             return {"code": 1, "message": f"不是strm文件：{strm_path}"}
-        thumb_path = file_path.with_name(file_path.stem + "-thumb.jpg")
+        thumb_path = file_path.with_name(file_path.stem + "-poster.jpg")
         if thumb_path.exists() and not overlay:
             return {
                 "code": 0,
-                "message": "缩略图已存在",
+                "message": "海报已存在",
                 "thumb_path": str(thumb_path),
                 "skipped": True,
             }
@@ -315,14 +315,14 @@ class FFmpegStrmThumb(_PluginBase):
                                     image_path=str(thumb_path),
                                     frames=frames)
             if ok and thumb_path.exists():
-                logger.info(f"[API]{file_path} 缩略图已生成：{thumb_path}")
+                logger.info(f"[API]{file_path} 海报已生成：{thumb_path}")
                 return {
                     "code": 0,
                     "message": "生成成功",
                     "thumb_path": str(thumb_path),
                     "skipped": False,
                 }
-            return {"code": 1, "message": "ffmpeg执行失败，未生成缩略图"}
+            return {"code": 1, "message": "ffmpeg执行失败，未生成海报"}
         except Exception as err:
             logger.error(f"[API]处理 {strm_path} 失败：{str(err)}")
             return {"code": 1, "message": f"处理异常：{str(err)}"}
@@ -340,12 +340,12 @@ class FFmpegStrmThumb(_PluginBase):
                 continue
             scan_path = Path(path)
             if not scan_path.exists():
-                logger.warning(f"FFmpegStrm缩略图扫描路径不存在：{path}")
+                logger.warning(f"FFmpegStrm海报扫描路径不存在：{path}")
                 continue
-            logger.info(f"开始FFmpegStrm缩略图扫描：{path} ...")
+            logger.info(f"开始FFmpegStrm海报扫描：{path} ...")
             for file_path in SystemUtils.list_files(scan_path, extensions=['.strm']):
                 if self._event.is_set():
-                    logger.info(f"FFmpegStrm缩略图扫描服务停止")
+                    logger.info(f"FFmpegStrm海报扫描服务停止")
                     return
                 exclude_flag = False
                 for exclude_path in exclude_paths:
@@ -367,9 +367,9 @@ class FFmpegStrmThumb(_PluginBase):
         """
         with ffmpeg_lock:
             try:
-                thumb_path = file_path.with_name(file_path.stem + "-thumb.jpg")
+                thumb_path = file_path.with_name(file_path.stem + "-poster.jpg")
                 if not is_overlay and thumb_path.exists():
-                    logger.debug(f"缩略图已存在：{thumb_path}")
+                    logger.debug(f"海报已存在：{thumb_path}")
                     return
                 with open(file_path, 'r', encoding='utf-8') as file:
                     strm_path = file.read()
@@ -380,20 +380,43 @@ class FFmpegStrmThumb(_PluginBase):
                     self._gen_strategy_count = 0
                 if self.get_thumb(strm_path=str(strm_path),
                                   image_path=str(thumb_path), frames=self._timeline):
-                    logger.info(f"{file_path} 缩略图已生成：{thumb_path}")
+                    logger.info(f"{file_path} 海报已生成：{thumb_path}")
             except Exception as err:
                 logger.error(f"FFmpegStrm处理文件 {file_path} 时发生错误：{str(err)}")
 
     def get_thumb(self, strm_path: str, image_path: str, frames: str = None):
         """
-        使用ffmpeg从视频文件中截取缩略图
+        使用ffmpeg从视频文件中截取视频帧，生成2:3比例海报（模糊背景填充）
+        背景：截帧放大铺满并高斯模糊；前景：截帧等比缩放居中叠加。
         """
         if not frames:
             frames = "00:03:01"
         if not strm_path or not image_path:
             return False
-        cmd = 'ffmpeg -ss {frames} -i "{strm_path}" -vframes 1 -f image2 "{image_path}"'.format(
-            strm_path=strm_path, frames=frames, image_path=image_path)
+
+        # 海报尺寸（保持 2:3 比例），可按需调整
+        poster_w, poster_h = 1000, 1500
+
+        # 背景：放大铺满并裁剪到目标尺寸，再做高斯模糊
+        # 前景：等比缩放完整显示，居中叠加到背景上
+        filter_complex = (
+            f"[0:v]scale={poster_w}:{poster_h}:force_original_aspect_ratio=increase,"
+            f"crop={poster_w}:{poster_h},boxblur=20:5[bg];"
+            f"[0:v]scale={poster_w}:{poster_h}:force_original_aspect_ratio=decrease[fg];"
+            f"[bg][fg]overlay=(W-w)/2:(H-h)/2"
+        )
+
+        cmd = (
+            'ffmpeg -ss {frames} -i "{strm_path}" '
+            '-filter_complex "{filter_complex}" '
+            '-frames:v 1 -q:v 2 "{image_path}"'
+        ).format(
+            strm_path=strm_path,
+            frames=frames,
+            filter_complex=filter_complex,
+            image_path=image_path,
+        )
+
         result = self.execute(cmd)
         if result is not None:
             return True
